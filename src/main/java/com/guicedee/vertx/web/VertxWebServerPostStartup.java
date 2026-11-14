@@ -7,7 +7,6 @@ import com.guicedee.client.services.lifecycle.IGuicePostStartup;
 import com.guicedee.client.scopes.CallScoper;
 import com.guicedee.client.scopes.CallScopeProperties;
 import com.guicedee.client.scopes.CallScopeSource;
-import com.guicedee.modules.services.jsonrepresentation.IJsonRepresentation;
 import com.guicedee.vertx.spi.VertXPreStartup;
 import com.guicedee.vertx.web.spi.VertxHttpServerConfigurator;
 import com.guicedee.vertx.web.spi.VertxHttpServerOptionsConfigurator;
@@ -18,7 +17,6 @@ import io.vertx.core.Future;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpVersion;
-import io.vertx.core.json.jackson.DatabindCodec;
 import io.vertx.core.net.JksOptions;
 import io.vertx.core.net.PfxOptions;
 import io.vertx.ext.web.Router;
@@ -269,7 +267,6 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
                     log.debug("✅ Mounted {} per-verticle routers", subRouters.size());
 
                     log.trace("📋 Configuring Jackson ObjectMapper for JSON representation");
-                    //IJsonRepresentation.configureObjectMapper(DatabindCodec.mapper());
                     log.trace("🔗 Attaching router to all HTTP servers");
                     for (var server : httpServers) {
                         var configuredRouter = router;

@@ -11,6 +11,8 @@
 Reactive **HTTP/HTTPS server bootstrap** for [GuicedEE](https://github.com/GuicedEE) applications using **Vert.x 5**.
 Provides the `RouterConfig`, `HttpServer`, and `BodyHandler` plumbing that higher-level modules ([rest](../rest), [websockets](../websockets), etc.) build on top of. Configuration is environment-driven; extension is SPI-driven.
 
+JSON support is opt-in: add `com.guicedee.modules.representations:json-representation` to activate the shared mapper and Vert.x JSON codec through SPI. Web itself has no Jackson runtime dependency. See [activation and migration](../client/JSON_OPT_IN.md).
+
 Built on [Vert.x Web](https://vertx.io/docs/vertx-web/java/) · [GuicedEE](https://github.com/GuicedEE) · JPMS module `com.guicedee.vertx.web` · Java 25+
 
 ## 📦 Installation

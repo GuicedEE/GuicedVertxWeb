@@ -79,8 +79,10 @@ public class VertxWebVerticleStartup implements VerticleStartup<VertxWebVerticle
                 VertxWebRouterRegistry.addRouter(subRouter);
                 log.debug("Dedicated router for {} registered", assignedPackage);
             }
+            startPromise.tryComplete();
         } catch (Throwable t) {
             log.error("Failed to configure dedicated router for package: {}", assignedPackage, t);
+            startPromise.tryFail(t);
         }
     }
 }
