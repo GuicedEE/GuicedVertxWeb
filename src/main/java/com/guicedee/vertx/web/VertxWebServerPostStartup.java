@@ -2,6 +2,7 @@ package com.guicedee.vertx.web;
 
 import com.google.inject.Inject;
 import com.guicedee.client.Environment;
+import com.guicedee.client.utils.Discovery;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.client.services.lifecycle.IGuicePostStartup;
 import com.guicedee.client.scopes.CallScoper;
@@ -73,31 +74,37 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
      */
     @Override
     public List<Uni<Boolean>> postLoad() {
+        var configurations = Discovery.annotations(com.guicedee.vertx.web.spi.HttpServerOptions.class);
+        if (configurations.size() > 1) {
+            throw new IllegalStateException("Only one HttpServerOptions configuration may be defined");
+        }
+        var configuration = configurations.isEmpty() ? null : configurations.getFirst();
         var vertx = VertXPreStartup.getVertx();
         log.debug("🚀 Starting Vertx Web Server initialization");
         log.trace("📋 Creating server options with default configuration");
         return List.of(Uni.createFrom().item(() -> {
                     HttpServerOptions serverOptions = new HttpServerOptions();
-                    serverOptions.setCompressionSupported(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_COMPRESSION_ENABLED", "true")));
-                    serverOptions.setCompressionLevel(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_COMPRESSION_LEVEL", "9")));
-                    serverOptions.setTcpKeepAlive(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_TCP_KEEP_ALIVE", "true")));
-                    serverOptions.setMaxHeaderSize(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_HEADER_SIZE", "65536")));
-                    serverOptions.setMaxChunkSize(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_CHUNK_SIZE", "65536")));
-                    serverOptions.setMaxFormAttributeSize(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_FORM_ATTRIBUTE_SIZE", "65536")));
-                    serverOptions.setMaxFormFields(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_FORM_FIELDS", "-1")));
-                    serverOptions.setMaxInitialLineLength(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_INITIAL_LINE_LENGTH", "65536")));
+                    serverOptions.setHttp2ClearTextEnabled(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP2_CLEAR_TEXT_ENABLED", configuration == null ? "true" : String.valueOf(configuration.http2ClearTextEnabled()))));
+                    serverOptions.setCompressionSupported(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_COMPRESSION_ENABLED", configuration == null ? "true" : String.valueOf(configuration.compressionEnabled()))));
+                    serverOptions.setCompressionLevel(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_COMPRESSION_LEVEL", configuration == null ? "9" : String.valueOf(configuration.compressionLevel()))));
+                    serverOptions.setTcpKeepAlive(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_TCP_KEEP_ALIVE", configuration == null ? "true" : String.valueOf(configuration.tcpKeepAlive()))));
+                    serverOptions.setMaxHeaderSize(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_HEADER_SIZE", configuration == null ? "65536" : String.valueOf(configuration.maxHeaderSize()))));
+                    serverOptions.setMaxChunkSize(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_CHUNK_SIZE", configuration == null ? "65536" : String.valueOf(configuration.maxChunkSize()))));
+                    serverOptions.setMaxFormAttributeSize(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_FORM_ATTRIBUTE_SIZE", configuration == null ? "65536" : String.valueOf(configuration.maxFormAttributeSize()))));
+                    serverOptions.setMaxFormFields(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_FORM_FIELDS", configuration == null ? "-1" : String.valueOf(configuration.maxFormFields()))));
+                    serverOptions.setMaxInitialLineLength(Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_MAX_INITIAL_LINE_LENGTH", configuration == null ? "65536" : String.valueOf(configuration.maxInitialLineLength()))));
 
-                    int idleTimeout = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_IDLE_TIMEOUT", "0"));
+                    int idleTimeout = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_IDLE_TIMEOUT", configuration == null ? "0" : String.valueOf(configuration.idleTimeout())));
                     if (idleTimeout > 0) {
                         serverOptions.setIdleTimeout(idleTimeout);
                     }
 
-                    String host = Environment.getSystemPropertyOrEnvironment("HTTP_HOST", "");
+                    String host = Environment.getSystemPropertyOrEnvironment("HTTP_HOST", configuration == null ? "" : configuration.host());
                     if (!host.isEmpty()) {
                         serverOptions.setHost(host);
                     }
 
-                    serverOptions.setDecompressionSupported(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_DECOMPRESSION_ENABLED", "false")));
+                    serverOptions.setDecompressionSupported(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_DECOMPRESSION_ENABLED", configuration == null ? "false" : String.valueOf(configuration.decompressionEnabled()))));
 
                     log.debug("📋 Default server options configured - Compression: {}(level {}), TCP KeepAlive: {}, MaxHeaderSize: {} bytes, MaxInitialLineLength: {} bytes",
                             serverOptions.isCompressionSupported(), serverOptions.getCompressionLevel(),
@@ -124,9 +131,9 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
                     List<HttpServer> httpServers = new ArrayList<>();
 
                     // HTTP Server setup
-                    boolean httpEnabled = Boolean.parseBoolean(Environment.getProperty("HTTP_ENABLED", "true"));
+                    boolean httpEnabled = Boolean.parseBoolean(Environment.getProperty("HTTP_ENABLED", configuration == null ? "true" : String.valueOf(configuration.httpEnabled())));
                     if (httpEnabled) {
-                        int httpPort = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_PORT", "8080"));
+                        int httpPort = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTP_PORT", configuration == null ? "8080" : String.valueOf(configuration.port())));
                         log.trace("🚀 Creating HTTP server on port: {}", httpPort);
                         serverOptions.setPort(httpPort);
                         var server = vertx.createHttpServer(serverOptions);
@@ -137,9 +144,9 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
                     }
 
                     // HTTPS Server setup
-                    boolean httpsEnabled = Boolean.parseBoolean(Environment.getProperty("HTTPS_ENABLED", "false"));
+                    boolean httpsEnabled = Boolean.parseBoolean(Environment.getProperty("HTTPS_ENABLED", configuration == null ? "false" : String.valueOf(configuration.httpsEnabled())));
                     if (httpsEnabled) {
-                        int httpsPort = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTPS_PORT", "443"));
+                        int httpsPort = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("HTTPS_PORT", configuration == null ? "443" : String.valueOf(configuration.httpsPort())));
                         log.trace("🚀 Creating HTTPS server on port: {}", httpsPort);
 
                         // Configure SSL
@@ -154,7 +161,7 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
                         // Restrict the TLS server to HTTP/1.1 by default so WebSocket/STOMP upgrades work
                         // over wss://. Set HTTP2_ENABLED=true to advertise HTTP/2 as well (only safe if the
                         // application does not rely on server-side WebSockets).
-                        boolean http2Enabled = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP2_ENABLED", "false"));
+                        boolean http2Enabled = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP2_ENABLED", configuration == null ? "false" : String.valueOf(configuration.http2Enabled())));
                         if (http2Enabled) {
                             log.debug("📋 HTTPS ALPN advertising HTTP/2 and HTTP/1.1 (HTTP2_ENABLED=true) - server WebSockets over wss:// may fail");
                             serverOptions.setAlpnVersions(List.of(HttpVersion.HTTP_2, HttpVersion.HTTP_1_1));
@@ -219,10 +226,10 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
 
 
 
-                    long maxBodySize = Long.parseLong(Environment.getSystemPropertyOrEnvironment("VERTX_MAX_BODY_SIZE", String.valueOf(500L * 1024 * 1024)));
-                    String uploadsDir = Environment.getSystemPropertyOrEnvironment("HTTP_UPLOADS_DIRECTORY", "uploads");
-                    boolean deleteUploads = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_DELETE_UPLOADS_ON_END", "true"));
-                    boolean handleFileUploads = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_HANDLE_FILE_UPLOADS", "true"));
+                    long maxBodySize = Long.parseLong(Environment.getSystemPropertyOrEnvironment("VERTX_MAX_BODY_SIZE", String.valueOf(configuration == null ? 500L * 1024 * 1024 : configuration.maxBodySize())));
+                    String uploadsDir = Environment.getSystemPropertyOrEnvironment("HTTP_UPLOADS_DIRECTORY", configuration == null ? "uploads" : configuration.uploadsDirectory());
+                    boolean deleteUploads = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_DELETE_UPLOADS_ON_END", configuration == null ? "true" : String.valueOf(configuration.deleteUploadsOnEnd())));
+                    boolean handleFileUploads = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("HTTP_HANDLE_FILE_UPLOADS", configuration == null ? "true" : String.valueOf(configuration.handleFileUploads())));
                     log.trace("📋 Setting up BodyHandler with uploads directory: '{}', deleteUploadedFilesOnEnd: {}, bodyLimit: {} bytes, handleFileUploads: {}", uploadsDir, deleteUploads, maxBodySize, handleFileUploads);
                     router.route().handler(BodyHandler.create()
                             .setUploadsDirectory(uploadsDir)
