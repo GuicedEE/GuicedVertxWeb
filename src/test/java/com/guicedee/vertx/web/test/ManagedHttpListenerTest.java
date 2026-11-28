@@ -5,6 +5,9 @@ import io.vertx.core.*;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.ext.web.Router;
 import org.junit.jupiter.api.Test;
+import java.net.ConnectException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.*;
 import java.util.List;
@@ -36,8 +39,10 @@ class ManagedHttpListenerTest {
             await(group.close()); await(group.close());
             assertThrows(Exception.class, () -> await(group.start(List.of())));
             for (int port : ports.values()) {
-                // Socket rebind proves closure, independent of client connection caches.
-                var rebound = await(vertx.createHttpServer().requestHandler(request -> request.response().end()).listen(port,"127.0.0.1")); await(rebound.close());
+                // A fresh connection checks the listener without relying on TCP TIME_WAIT or the HTTP pool.
+                try (var socket = new Socket()) {
+                    assertThrows(ConnectException.class, () -> socket.connect(new InetSocketAddress("127.0.0.1", port), 1000));
+                }
             }
         } finally { await(group.close()); await(vertx.close()); }
     }
