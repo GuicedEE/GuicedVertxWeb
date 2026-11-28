@@ -21,9 +21,9 @@
         </license>
     </licenses>
     <scm>
-        <url>https://github.com/GuicedEE/Web</url>
-        <connection>scm:git:https://github.com/GuicedEE/Web.git</connection>
-        <developerConnection>scm:git:https://github.com/GuicedEE/Web.git</developerConnection>
+        <url>https://github.com/GuicedEE/GuicedVertxWeb</url>
+        <connection>scm:git:https://github.com/GuicedEE/GuicedVertxWeb.git</connection>
+        <developerConnection>scm:git:https://github.com/GuicedEE/GuicedVertxWeb.git</developerConnection>
     </scm>
     <developers>
         <developer>

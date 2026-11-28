@@ -1,0 +1,13 @@
+{
+  "reflection": [
+    {
+      "type": "com.guicedee.vertx.web.spi.ManagedHttpListenerGroup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    }
+  ]
+}
