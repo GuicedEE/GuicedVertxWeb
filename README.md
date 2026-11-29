@@ -28,7 +28,7 @@ Built on [Vert.x Web](https://vertx.io/docs/vertx-web/java/) · [GuicedEE](https
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:web:2.6.0")
+implementation("guiced.net:web:2.7.0-SNAPSHOT")
 ```
 </details>
 
