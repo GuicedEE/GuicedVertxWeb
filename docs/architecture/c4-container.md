@@ -4,7 +4,7 @@ Container responsibilities inferred from `module-info.java` (SPI usage/provision
 
 ```mermaid
 graph TD
-    subgraph Host["GuicedEE Host Application"]
+    subgraph Host["Guiced Host Application"]
         AppModule[Application Modules
         SPI implementations
         handlers]

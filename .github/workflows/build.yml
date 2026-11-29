@@ -1,4 +1,4 @@
-name: GuicedEE Web Library
+name: Guiced Web Library
 on:
   workflow_dispatch:
     inputs:
