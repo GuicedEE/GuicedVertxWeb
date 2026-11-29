@@ -6,8 +6,7 @@ import io.vertx.core.http.HttpServerOptions;
  * SPI hook for customizing {@link HttpServerOptions} before servers are created.
  */
 @FunctionalInterface
-public interface VertxHttpServerOptionsConfigurator
-{
+public interface VertxHttpServerOptionsConfigurator {
     /**
      * Builds and returns an updated {@link HttpServerOptions} instance.
      *

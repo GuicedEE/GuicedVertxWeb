@@ -6,8 +6,7 @@ import io.vertx.core.http.HttpServer;
  * SPI hook for applying configuration to created {@link HttpServer} instances.
  */
 @FunctionalInterface
-public interface VertxHttpServerConfigurator
-{
+public interface VertxHttpServerConfigurator {
     /**
      * Builds and returns an updated {@link HttpServer} instance.
      *

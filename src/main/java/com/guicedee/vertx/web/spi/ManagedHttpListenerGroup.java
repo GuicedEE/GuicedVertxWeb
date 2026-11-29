@@ -29,21 +29,28 @@ public final class ManagedHttpListenerGroup {
         }
         // Vert.x shares same-address servers within a runtime. A dedicated runtime
         // keeps these listeners outside the application's public socket registry.
-        if (!definitions.isEmpty()) runtime = Vertx.vertx(new VertxOptions()
-                .setEventLoopPoolSize(1).setWorkerPoolSize(1).setInternalBlockingPoolSize(1));
+        if (!definitions.isEmpty())
+            runtime = Vertx.vertx(new VertxOptions()
+                    .setEventLoopPoolSize(1)
+                    .setWorkerPoolSize(1)
+                    .setInternalBlockingPoolSize(1));
         Future<Map<String, Integer>> chain = Future.succeededFuture(new LinkedHashMap<>());
         for (var listener : definitions) {
             chain = chain.compose(ports -> {
                 var router = Objects.requireNonNull(listener.router().apply(runtime));
-                var server = runtime.createHttpServer(listener.options().setReusePort(false).setReuseAddress(false))
+                var server = runtime.createHttpServer(
+                                listener.options().setReusePort(false).setReuseAddress(false))
                         .webSocketHandshakeHandler(handshake -> handshake.reject(403))
                         .requestHandler(router);
                 servers.add(server);
-                return server.listen().map(bound -> { ports.put(listener.name(), bound.actualPort()); return ports; });
+                return server.listen().map(bound -> {
+                    ports.put(listener.name(), bound.actualPort());
+                    return ports;
+                });
             });
         }
-        started = chain.map(Map::copyOf).recover(failure -> closeServers()
-                .transform(ignored -> Future.failedFuture(failure)));
+        started = chain.map(Map::copyOf)
+                .recover(failure -> closeServers().transform(ignored -> Future.failedFuture(failure)));
         return started;
     }
 
@@ -51,8 +58,7 @@ public final class ManagedHttpListenerGroup {
         if (closed != null) return closed;
         // Wait for an in-progress bind (or its rollback) before closing, so a late
         // successful listen cannot reopen the group after shutdown.
-        closed = started == null ? Future.succeededFuture()
-                : started.transform(ignored -> closeServers());
+        closed = started == null ? Future.succeededFuture() : started.transform(ignored -> closeServers());
         return closed;
     }
 
@@ -62,8 +68,13 @@ public final class ManagedHttpListenerGroup {
         Future<Void> sockets = Future.join(closes).mapEmpty();
         var owned = runtime;
         runtime = null;
-        return owned == null ? sockets : sockets.transform(result -> owned.close().transform(shutdown ->
-                result.failed() ? Future.<Void>failedFuture(result.cause())
-                        : shutdown.failed() ? Future.<Void>failedFuture(shutdown.cause()) : Future.<Void>succeededFuture()));
+        return owned == null
+                ? sockets
+                : sockets.transform(result -> owned.close()
+                        .transform(shutdown -> result.failed()
+                                ? Future.<Void>failedFuture(result.cause())
+                                : shutdown.failed()
+                                        ? Future.<Void>failedFuture(shutdown.cause())
+                                        : Future.<Void>succeededFuture()));
     }
 }

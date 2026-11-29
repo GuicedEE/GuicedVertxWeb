@@ -14,8 +14,12 @@ module com.guicedee.vertx.web {
     requires transitive io.vertx.core;
     requires static lombok;
 
-    provides IGuicePostStartup with VertxWebServerPostStartup, com.guicedee.vertx.web.ManagedHttpListenersLifecycle;
-    provides com.guicedee.client.services.lifecycle.IGuicePreDestroy with com.guicedee.vertx.web.ManagedHttpListenersLifecycle;
+    provides IGuicePostStartup with
+            VertxWebServerPostStartup,
+            com.guicedee.vertx.web.ManagedHttpListenersLifecycle;
+    provides com.guicedee.client.services.lifecycle.IGuicePreDestroy with
+            com.guicedee.vertx.web.ManagedHttpListenersLifecycle;
 
-    opens com.guicedee.vertx.web to com.google.guice;
+    opens com.guicedee.vertx.web to
+            com.google.guice;
 }

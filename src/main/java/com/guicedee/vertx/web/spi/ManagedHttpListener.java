@@ -13,5 +13,9 @@ public record ManagedHttpListener(String name, HttpServerOptions options, Functi
         options = new HttpServerOptions(Objects.requireNonNull(options));
         Objects.requireNonNull(router);
     }
-    @Override public HttpServerOptions options() { return new HttpServerOptions(options); }
+
+    @Override
+    public HttpServerOptions options() {
+        return new HttpServerOptions(options);
+    }
 }
