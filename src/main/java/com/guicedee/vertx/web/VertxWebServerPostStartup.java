@@ -70,7 +70,7 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
      * Initializes server options, creates and configures HTTP/HTTPS servers, builds the router,
      * and starts listening asynchronously.
      *
-     * @return a list containing a single {@link Future} that completes once startup is scheduled.
+     * @return a list containing a single task that completes after all configured listeners bind.
      */
     @Override
     public List<Uni<Boolean>> postLoad() {
@@ -82,7 +82,7 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
         var vertx = VertXPreStartup.getVertx();
         log.debug("🚀 Starting Vertx Web Server initialization");
         log.trace("📋 Creating server options with default configuration");
-        return List.of(Uni.createFrom().item(() -> {
+        return List.of(Uni.createFrom().deferred(() -> {
             HttpServerOptions serverOptions = new HttpServerOptions();
             serverOptions.setHttp2ClearTextEnabled(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment(
                     "HTTP2_CLEAR_TEXT_ENABLED",
@@ -346,31 +346,17 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
             }
 
             log.trace("🚀 Starting HTTP/HTTPS servers");
-            int serverIndex = 0;
+            List<Future<HttpServer>> listening = new ArrayList<>();
             for (var server : httpServers) {
-                final int currentServerIndex = ++serverIndex;
-                log.trace("🔄 Starting server {}/{}", currentServerIndex, httpServers.size());
-                server.listen().onComplete(handler -> {
-                    if (handler.failed()) {
-                        log.error(
-                                "❌ Failed to start server {}/{}: {}",
-                                currentServerIndex,
-                                httpServers.size(),
-                                handler.cause().getMessage(),
-                                handler.cause());
-                    } else {
-                        log.info(
-                                "✅ Server {}/{} started successfully on port {}",
-                                currentServerIndex,
-                                httpServers.size(),
-                                handler.result().actualPort());
-                    }
-                });
+                listening.add(server.listen().onSuccess(bound ->
+                        log.info("✅ HTTP server started successfully on port {}", bound.actualPort())));
             }
-
-            log.trace("🎉 Web server initialization completed");
-
-            return true;
+            var ready = Future.join(listening).map(true).recover(failure ->
+                    Future.join(httpServers.stream().map(HttpServer::close).toList()).transform(closed -> {
+                        if (closed.failed() && closed.cause() != failure) failure.addSuppressed(closed.cause());
+                        return Future.failedFuture(failure);
+                    }));
+            return Uni.createFrom().completionStage(ready.toCompletionStage());
         }));
     }
 
