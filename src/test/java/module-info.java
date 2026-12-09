@@ -9,5 +9,6 @@ module com.guicedee.vertx.web.test {
             org.junit.platform.commons;
 
     provides com.guicedee.vertx.web.spi.VertxRouterConfigurator with
-            com.guicedee.vertx.web.test.WebResetTest.Routes;
+            com.guicedee.vertx.web.test.WebResetTest.Routes,
+            com.guicedee.vertx.web.test.WebConfigurationResetTest.Gate;
 }

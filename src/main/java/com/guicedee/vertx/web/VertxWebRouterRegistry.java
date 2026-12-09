@@ -15,6 +15,11 @@ public class VertxWebRouterRegistry {
         subRouters.add(router);
     }
 
+    /** Drops every sub-router; they belong to the Vert.x instance and injector that created them. */
+    public static void clear() {
+        subRouters.clear();
+    }
+
     public static List<Router> getSubRouters() {
         return new ArrayList<>(subRouters);
     }

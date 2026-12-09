@@ -39,6 +39,9 @@ public final class ManagedHttpListenersLifecycle
             throw new IllegalStateException("Listener shutdown interrupted");
         } catch (Exception failure) {
             throw new IllegalStateException("Listener shutdown failed", failure);
+        } finally {
+            // Dedicated routers are bound to this generation's Vert.x and configurators.
+            VertxWebRouterRegistry.clear();
         }
     }
 

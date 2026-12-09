@@ -20,6 +20,9 @@ module com.guicedee.vertx.web {
     provides com.guicedee.client.services.lifecycle.IGuicePreDestroy with
             com.guicedee.vertx.web.ManagedHttpListenersLifecycle;
 
+    provides com.guicedee.vertx.spi.VerticleStartup with
+            com.guicedee.vertx.web.VertxWebVerticleStartup;
+
     opens com.guicedee.vertx.web to
             com.google.guice;
 }
