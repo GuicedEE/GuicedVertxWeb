@@ -10,8 +10,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.*;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ManagedHttpListenerTest {
@@ -67,6 +69,68 @@ class ManagedHttpListenerTest {
         } finally {
             await(group.close());
             await(vertx.close());
+        }
+    }
+
+    private record DeploymentRoutes(String archiveName) implements VertxRouterConfigurator<DeploymentRoutes> {
+        @Override
+        public Router builder(Router router) {
+            var requests = new AtomicInteger();
+            router.get("/resource").handler(ctx -> ctx.response().end(archiveName + " " + requests.incrementAndGet()));
+            return router;
+        }
+    }
+
+    private static HttpResponse<String> get(HttpClient client, int port, String path) throws Exception {
+        return client.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .timeout(Duration.ofSeconds(5))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void deploymentContextPathsAndRequestStateStayIsolatedThroughUndeploy() throws Exception {
+        var first = new ManagedHttpListenerGroup();
+        var second = new ManagedHttpListenerGroup();
+        var options = new HttpServerOptions().setHost("127.0.0.1").setPort(0).setReusePort(false);
+        try (var client = HttpClient.newHttpClient()) {
+            int firstPort = await(first.start(List.of(DeploymentHttpListener.create(
+                    "alpha.war", "/alpha", options, new DeploymentRoutes("alpha.war"))))).get("alpha.war");
+            int secondPort = await(second.start(List.of(DeploymentHttpListener.create(
+                    "beta.war", "/alpha-extra", options, new DeploymentRoutes("beta.war"))))).get("beta.war");
+
+            var firstResponse = get(client, firstPort, "/alpha/resource");
+            assertEquals(200, firstResponse.statusCode());
+            assertEquals("alpha.war 1", firstResponse.body());
+            var secondResponse = get(client, secondPort, "/alpha-extra/resource");
+            assertEquals(200, secondResponse.statusCode());
+            assertEquals("beta.war 1", secondResponse.body());
+
+            assertEquals(404, get(client, firstPort, "/resource").statusCode());
+            assertEquals(404, get(client, firstPort, "/alpha/missing").statusCode());
+            assertEquals(404, get(client, firstPort, "/alpha-extra/resource").statusCode());
+            assertEquals(404, get(client, secondPort, "/alpha/resource").statusCode());
+
+            await(first.close());
+            try (var socket = new Socket()) {
+                assertThrows(ConnectException.class,
+                        () -> socket.connect(new InetSocketAddress("127.0.0.1", firstPort), 1000));
+            }
+            var survivingResponse = get(client, secondPort, "/alpha-extra/resource");
+            assertEquals(200, survivingResponse.statusCode());
+            assertEquals("beta.war 2", survivingResponse.body());
+        } finally {
+            await(Future.join(List.of(first.close(), second.close())));
+        }
+    }
+
+    @Test
+    void deploymentContextPathsRejectRoutePatternsAndAmbiguousSegments() {
+        for (String path : List.of("archive", "/archive/", "/archive//child", "/archive/*",
+                "/:archive", "/archive/..", "/archive/.", "/archive%2Fchild", "/archive?child")) {
+            assertThrows(IllegalArgumentException.class, () -> DeploymentHttpListener.create(
+                    "archive.war", path, new HttpServerOptions(), new DeploymentRoutes("archive.war")), path);
         }
     }
 
