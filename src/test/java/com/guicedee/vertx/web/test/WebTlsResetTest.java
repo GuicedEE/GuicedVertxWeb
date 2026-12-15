@@ -1,6 +1,8 @@
 package com.guicedee.vertx.web.test;
 
 import com.guicedee.client.IGuiceContext;
+import com.guicedee.vertx.web.spi.VertxHttpServerConfigurator;
+import io.vertx.core.http.HttpServer;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
@@ -27,10 +29,12 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Owner-level evidence for GuicedEE/GuicedVertxWeb#4 (TLS listener): configuration A serves HTTPS from a generated
@@ -42,11 +46,11 @@ public class WebTlsResetTest {
     private static final String HOST = "127.0.0.1";
     private static final String PASSWORD = "changeit";
 
-    private static void generate(Path keystore, String commonName) throws Exception {
+    private static void generate(Path keystore, String type, String commonName) throws Exception {
         var keytool = Path.of(System.getProperty("java.home"), "bin", "keytool" + (File.separatorChar == '\\' ? ".exe" : ""));
         var process = new ProcessBuilder(
                         keytool.toString(), "-genkeypair", "-alias", "web", "-keyalg", "RSA", "-keysize", "2048",
-                        "-storetype", "PKCS12", "-keystore", keystore.toString(), "-storepass", PASSWORD,
+                        "-storetype", type, "-keystore", keystore.toString(), "-storepass", PASSWORD,
                         "-keypass", PASSWORD, "-dname", "CN=" + commonName, "-validity", "2",
                         "-ext", "SAN=ip:127.0.0.1,dns:localhost")
                 .redirectErrorStream(true)
@@ -56,8 +60,8 @@ public class WebTlsResetTest {
         assertEquals(0, process.exitValue(), output);
     }
 
-    private static String fingerprint(Path keystore) throws Exception {
-        var store = KeyStore.getInstance("PKCS12");
+    private static String fingerprint(Path keystore, String type) throws Exception {
+        var store = KeyStore.getInstance(type);
         try (var in = Files.newInputStream(keystore)) {
             store.load(in, PASSWORD.toCharArray());
         }
@@ -91,11 +95,15 @@ public class WebTlsResetTest {
     }
 
     private static HttpClient client(X509TrustManager trust) throws Exception {
+        return client(trust, HttpClient.Version.HTTP_1_1);
+    }
+
+    private static HttpClient client(X509TrustManager trust, HttpClient.Version version) throws Exception {
         var ssl = SSLContext.getInstance("TLS");
         ssl.init(null, new TrustManager[] {trust}, null);
         return HttpClient.newBuilder()
                 .sslContext(ssl)
-                .version(HttpClient.Version.HTTP_1_1)
+                .version(version)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
     }
@@ -123,10 +131,10 @@ public class WebTlsResetTest {
         var directory = Files.createTempDirectory("web-tls-reset");
         var keystoreA = directory.resolve("a.p12");
         var keystoreB = directory.resolve("b.PFX");
-        generate(keystoreA, "generation-a");
-        generate(keystoreB, "generation-b");
-        String fingerprintA = fingerprint(keystoreA);
-        String fingerprintB = fingerprint(keystoreB);
+        generate(keystoreA, "PKCS12", "generation-a");
+        generate(keystoreB, "PKCS12", "generation-b");
+        String fingerprintA = fingerprint(keystoreA, "PKCS12");
+        String fingerprintB = fingerprint(keystoreB, "PKCS12");
         assertNotEquals(fingerprintA, fingerprintB);
 
         int port;
@@ -227,6 +235,62 @@ public class WebTlsResetTest {
                 for (var file : directory.toFile().listFiles()) file.delete();
                 directory.toFile().delete();
             }
+        }
+    }
+
+    @Test
+    void detectsJksAndNegotiatesHttp2WhenEnabled(@TempDir Path directory) throws Exception {
+        var keystore = directory.resolve("server.JKS");
+        generate(keystore, "JKS", "localhost");
+
+        var context = IGuiceContext.instance();
+        Map<String, String> previous = new HashMap<>();
+        var listener = new AtomicReference<HttpServer>();
+        CaptureListener.observer = listener::set;
+        try {
+            set(previous, "GUICEDEE_DISCOVERY_MODE", "spi");
+            set(previous, "HTTP_HOST", HOST);
+            set(previous, "HTTP_ENABLED", "false");
+            set(previous, "HTTPS_ENABLED", "true");
+            set(previous, "HTTPS_PORT", "0");
+            set(previous, "HTTPS_KEYSTORE", keystore.toString());
+            set(previous, "HTTPS_KEYSTORE_TYPE", "");
+            set(previous, "HTTPS_KEYSTORE_PASSWORD", PASSWORD);
+            set(previous, "HTTP2_ENABLED", "true");
+            set(previous, "GUICEDEE_WEB_GATE", "");
+            start(context);
+
+            var server = listener.get();
+            assertNotNull(server, "HTTPS listener was not configured");
+            assertTrue(server.actualPort() > 0, "HTTPS listener did not bind an ephemeral port");
+            var trust = new RecordingTrust();
+            try (var client = client(trust, HttpClient.Version.HTTP_2)) {
+                var response = get(client, "https", server.actualPort(), "/secure");
+                assertEquals(200, response.statusCode());
+                assertEquals(HttpClient.Version.HTTP_2, response.version());
+                assertEquals(fingerprint(keystore, "JKS"), trust.presented.get());
+            }
+        } finally {
+            CaptureListener.observer = null;
+            try {
+                context.destroy();
+            } finally {
+                previous.forEach((key, value) -> {
+                    if (value == null) System.clearProperty(key);
+                    else System.setProperty(key, value);
+                });
+            }
+        }
+    }
+
+    public static final class CaptureListener implements VertxHttpServerConfigurator {
+        private static volatile Consumer<HttpServer> observer;
+
+        @Override
+        public HttpServer builder(HttpServer server) {
+            var capture = observer;
+            if (capture != null) capture.accept(server);
+            return server;
         }
     }
 }
