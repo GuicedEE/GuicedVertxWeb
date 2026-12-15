@@ -11,6 +11,9 @@ import java.util.List;
 public class VertxWebRouterRegistry {
     private static final List<Router> subRouters = Collections.synchronizedList(new ArrayList<>());
 
+    private VertxWebRouterRegistry() {
+    }
+
     public static void addRouter(Router router) {
         subRouters.add(router);
     }

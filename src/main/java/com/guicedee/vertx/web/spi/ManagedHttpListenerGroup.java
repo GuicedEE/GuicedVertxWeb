@@ -68,13 +68,17 @@ public final class ManagedHttpListenerGroup {
         Future<Void> sockets = Future.join(closes).mapEmpty();
         var owned = runtime;
         runtime = null;
-        return owned == null
-                ? sockets
-                : sockets.transform(result -> owned.close()
-                        .transform(shutdown -> result.failed()
-                                ? Future.<Void>failedFuture(result.cause())
-                                : shutdown.failed()
-                                        ? Future.<Void>failedFuture(shutdown.cause())
-                                        : Future.<Void>succeededFuture()));
+        if (owned == null) {
+            return sockets;
+        }
+        return sockets.transform(socketResult -> owned.close().transform(runtimeResult -> {
+            if (socketResult.failed()) {
+                return Future.failedFuture(socketResult.cause());
+            }
+            if (runtimeResult.failed()) {
+                return Future.failedFuture(runtimeResult.cause());
+            }
+            return Future.succeededFuture();
+        }));
     }
 }

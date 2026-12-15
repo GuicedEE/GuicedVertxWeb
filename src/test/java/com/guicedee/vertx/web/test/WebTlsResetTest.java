@@ -100,9 +100,9 @@ public class WebTlsResetTest {
                 .build();
     }
 
-    private static HttpResponse<String> get(HttpClient client, int port, String path) throws Exception {
+    private static HttpResponse<String> get(HttpClient client, String scheme, int port, String path) throws Exception {
         return client.send(
-                HttpRequest.newBuilder(URI.create("https://" + HOST + ":" + port + path))
+                HttpRequest.newBuilder(URI.create(scheme + "://" + HOST + ":" + port + path))
                         .timeout(Duration.ofSeconds(5))
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -122,7 +122,7 @@ public class WebTlsResetTest {
     void tlsListenerReleasesPortAndServesTheNextKeystore() throws Exception {
         var directory = Files.createTempDirectory("web-tls-reset");
         var keystoreA = directory.resolve("a.p12");
-        var keystoreB = directory.resolve("b.p12");
+        var keystoreB = directory.resolve("b.PFX");
         generate(keystoreA, "generation-a");
         generate(keystoreB, "generation-b");
         String fingerprintA = fingerprint(keystoreA);
@@ -130,9 +130,13 @@ public class WebTlsResetTest {
         assertNotEquals(fingerprintA, fingerprintB);
 
         int port;
-        try (var free = new ServerSocket(0, 1, InetAddress.getByName(HOST))) {
-            port = free.getLocalPort();
+        int httpPort;
+        try (var tlsSocket = new ServerSocket(0, 1, InetAddress.getByName(HOST));
+             var httpSocket = new ServerSocket(0, 1, InetAddress.getByName(HOST))) {
+            port = tlsSocket.getLocalPort();
+            httpPort = httpSocket.getLocalPort();
         }
+
         var context = IGuiceContext.instance();
         Map<String, String> previous = new HashMap<>();
         try {
@@ -150,7 +154,7 @@ public class WebTlsResetTest {
             start(context);
             var trustA = new RecordingTrust();
             try (var clientA = client(trustA)) {
-                var response = get(clientA, port, "/generation-A");
+                var response = get(clientA, "https", port, "/generation-A");
                 assertEquals(200, response.statusCode());
                 assertEquals("generation-A", response.body());
                 assertEquals(fingerprintA, trustA.presented.get(), "A did not present its own certificate");
@@ -161,18 +165,25 @@ public class WebTlsResetTest {
                 assertThrows(ConnectException.class, () -> closed.connect(new InetSocketAddress(HOST, port), 3000));
             }
 
-            // ---- B: same port, different keystore and routes
+            // Run HTTP alongside HTTPS and detect the second PKCS12 store from its extension.
+            System.setProperty("HTTP_ENABLED", "true");
+            set(previous, "HTTP_PORT", Integer.toString(httpPort));
+            System.setProperty("HTTPS_KEYSTORE_TYPE", "");
             set(previous, "HTTPS_KEYSTORE", keystoreB.toString());
             System.setProperty("GUICEDEE_WEB_RESET_VALUE", "generation-B");
             start(context);
             var trustB = new RecordingTrust();
-            try (var clientB = client(trustB)) {
-                var response = get(clientB, port, "/generation-B");
+            try (var clientB = client(trustB); var plainClient = HttpClient.newHttpClient()) {
+                var response = get(clientB, "https", port, "/generation-B");
                 assertEquals(200, response.statusCode());
                 assertEquals("generation-B", response.body());
                 assertEquals(fingerprintB, trustB.presented.get(), "B presented A's certificate");
                 assertNotEquals(fingerprintA, trustB.presented.get());
-                assertEquals(404, get(clientB, port, "/generation-A").statusCode(), "A's route survived into B");
+                assertEquals(404, get(clientB, "https", port, "/generation-A").statusCode(), "A's route survived into B");
+
+                var plainResponse = get(plainClient, "http", httpPort, "/generation-B");
+                assertEquals(200, plainResponse.statusCode());
+                assertEquals("generation-B", plainResponse.body());
             }
 
             // a client that pinned A's certificate must be rejected by B
@@ -199,7 +210,7 @@ public class WebTlsResetTest {
                 }
             };
             try (var pinned = client(strict)) {
-                var failure = assertThrows(Exception.class, () -> get(pinned, port, "/generation-B"));
+                var failure = assertThrows(Exception.class, () -> get(pinned, "https", port, "/generation-B"));
                 assertTrue(
                         failure instanceof SSLHandshakeException || failure.getCause() instanceof SSLHandshakeException,
                         "A pinned client reached B: " + failure);

@@ -72,6 +72,15 @@ class ManagedHttpListenerTest {
         }
     }
 
+    @Test
+    void emptyGroupCanStartAndCloseWithoutAllocatingListeners() throws Exception {
+        var group = new ManagedHttpListenerGroup();
+        assertTrue(await(group.start(List.of())).isEmpty());
+        Future<Void> closing = group.close();
+        await(closing);
+        assertSame(closing, group.close());
+    }
+
     private record DeploymentRoutes(String archiveName) implements VertxRouterConfigurator<DeploymentRoutes> {
         @Override
         public Router builder(Router router) {
