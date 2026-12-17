@@ -1,7 +1,7 @@
 # Guiced Vert.x Web
 
 [![Build](https://github.com/GuicedEE/GuicedVertxWeb/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/GuicedVertxWeb/actions/workflows/build.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/guiced.net/web)](https://central.sonatype.com/artifact/guiced.net/web)
+[![Maven Central](https://img.shields.io/maven-central/v/com.guicedee/web)](https://central.sonatype.com/artifact/com.guicedee/web)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](https://www.apache.org/licenses/LICENSE-2.0)
 
 ![Java 25+](https://img.shields.io/badge/Java-25%2B-green)
@@ -11,7 +11,7 @@
 Reactive **HTTP/HTTPS server bootstrap** for [Guiced](https://github.com/GuicedEE) applications using **Vert.x 5**.
 Provides the `RouterConfig`, `HttpServer`, and `BodyHandler` plumbing that higher-level modules ([rest](../rest), [websockets](../websockets), etc.) build on top of. Configuration is environment-driven; extension is SPI-driven.
 
-JSON support is opt-in: add `guiced.net.representations:json-representation` to activate the shared mapper and Vert.x JSON codec through SPI. Web itself has no Jackson runtime dependency. See [activation and migration](../client/JSON_OPT_IN.md).
+JSON support is opt-in: add `com.guicedee.representations:json-representation` to activate the shared mapper and Vert.x JSON codec through SPI. Web itself has no Jackson runtime dependency. See [activation and migration](../client/JSON_OPT_IN.md).
 
 Built on [Vert.x Web](https://vertx.io/docs/vertx-web/java/) · [Guiced](https://github.com/GuicedEE) · JPMS module `com.guicedee.vertx.web` · Java 25+
 
@@ -19,7 +19,7 @@ Built on [Vert.x Web](https://vertx.io/docs/vertx-web/java/) · [Guiced](https:/
 
 ```xml
 <dependency>
-  <groupId>guiced.net</groupId>
+  <groupId>com.guicedee</groupId>
   <artifactId>web</artifactId>
 </dependency>
 ```
@@ -28,7 +28,7 @@ Built on [Vert.x Web](https://vertx.io/docs/vertx-web/java/) · [Guiced](https:/
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:web:2.7.0-SNAPSHOT")
+implementation("com.guicedee:web:2.7.0")
 ```
 </details>
 
