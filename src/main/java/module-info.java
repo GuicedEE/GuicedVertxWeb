@@ -12,6 +12,8 @@ module com.guicedee.vertx.web {
     requires transitive com.guicedee.vertx;
     requires transitive io.vertx.web;
     requires transitive io.vertx.core;
+    requires io.netty.handler;
+    requires io.netty.codec.compression;
     requires static lombok;
 
     provides IGuicePostStartup with

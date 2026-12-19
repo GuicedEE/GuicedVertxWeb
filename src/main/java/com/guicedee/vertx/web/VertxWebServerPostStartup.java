@@ -157,6 +157,7 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
                 serverOptions.getMaxInitialLineLength());
 
         log.trace("🔍 Loading VertxHttpServerOptionsConfigurator services");
+        com.guicedee.vertx.web.spi.HttpOptionsOverrides.configure(serverOptions);
         ServiceLoader<VertxHttpServerOptionsConfigurator> options =
                 ServiceLoader.load(VertxHttpServerOptionsConfigurator.class);
         for (VertxHttpServerOptionsConfigurator option : options) {
@@ -199,9 +200,14 @@ public class VertxWebServerPostStartup implements IGuicePostStartup<VertxWebServ
         int port = Integer.parseInt(Environment.getSystemPropertyOrEnvironment(
                 "HTTPS_PORT", Integer.toString(configuration == null ? 443 : configuration.httpsPort())));
         log.trace("Creating HTTPS server on port: {}", port);
-        serverOptions.setSsl(true).setUseAlpn(true).setPort(port);
-        configureAlpn(serverOptions, configuration);
-        configureKeystore(serverOptions);
+        serverOptions.setSsl(true).setPort(port);
+        if (Environment.getSystemPropertyOrEnvironment("HTTP_USE_ALPN") == null) serverOptions.setUseAlpn(true);
+        if (Environment.getSystemPropertyOrEnvironment("HTTP_ALPN_VERSIONS") == null) {
+            configureAlpn(serverOptions, configuration);
+        }
+        if (serverOptions.getKeyCertOptions() == null || Environment.getSystemPropertyOrEnvironment("HTTPS_KEYSTORE") != null) {
+            configureKeystore(serverOptions);
+        }
         servers.add(vertx.createHttpServer(serverOptions));
         log.trace("HTTPS server created successfully");
     }
