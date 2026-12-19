@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 module com.guicedee.vertx.web.test {
     requires com.guicedee.vertx.web;
     requires com.guicedee.guicedinjection;
